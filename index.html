@@ -76,6 +76,7 @@
                 <div id="lobby-stats" class="text-[11px] text-slate-400 mt-1"></div>
             </div>
             <div class="flex items-center gap-2 pointer-events-auto">
+                <button id="logout-lobby" class="hud-panel px-3 py-3 rounded-2xl text-[11px] font-black text-slate-300 cursor-pointer hover:border-rose-400 transition-all" title="로그아웃">🚪 <span id="acct-name"></span></button>
                 <button id="open-friend-lobby" class="hud-panel px-4 py-3 rounded-2xl text-xs font-black text-emerald-300 cursor-pointer hover:border-emerald-300 transition-all">👥 친구와 1대1</button>
                 <button id="open-settings-lobby" class="hud-panel px-4 py-3 rounded-2xl text-xs font-black text-cyan-200 cursor-pointer hover:border-cyan-300 transition-all">🎛️ 설정</button>
                 <button id="open-char-lobby" class="hud-panel pl-2 pr-4 py-1.5 rounded-2xl flex items-center gap-2.5 cursor-pointer hover:border-cyan-300 transition-all text-left">
@@ -433,13 +434,103 @@
         </div>
     </div>
 
+    <div id="login-screen" style="position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:16px;background:radial-gradient(circle at 50% 30%,#0f2a3d,#050b14 70%);font-family:system-ui,sans-serif">
+        <div style="width:100%;max-width:380px;background:rgba(15,23,42,.92);border:1px solid rgba(34,211,238,.45);border-radius:24px;padding:26px;box-shadow:0 0 40px rgba(34,211,238,.25);text-align:center;color:#e2e8f0">
+            <div style="font-size:30px;font-weight:900;letter-spacing:4px;color:#fff">RIVALS</div>
+            <div style="font-size:11px;color:#64748b;margin:2px 0 16px;letter-spacing:2px">1v1 TACTICAL FPS ARENA</div>
+            <div style="display:flex;gap:6px;margin-bottom:14px">
+                <button id="lg-tab-login" type="button" style="flex:1;padding:9px;border-radius:12px;font-weight:900;font-size:13px;cursor:pointer;border:1px solid #22d3ee;background:rgba(34,211,238,.18);color:#67e8f9">LOGIN</button>
+                <button id="lg-tab-reg" type="button" style="flex:1;padding:9px;border-radius:12px;font-weight:900;font-size:13px;cursor:pointer;border:1px solid #334155;background:#0f172a;color:#94a3b8">회원가입</button>
+            </div>
+            <input id="lg-id" autocomplete="username" maxlength="16" placeholder="아이디 (영문·숫자·_ 4~16자)" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;background:#020617;border:1px solid #334155;color:#fff;font-weight:800;font-size:15px;outline:none;text-transform:uppercase;margin-bottom:6px">
+            <div id="lg-idmsg" style="min-height:16px;font-size:11px;font-weight:800;text-align:left;margin:0 2px 6px"></div>
+            <input id="lg-pw" type="password" autocomplete="current-password" maxlength="64" placeholder="비밀번호" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;background:#020617;border:1px solid #334155;color:#fff;font-weight:800;font-size:15px;outline:none;margin-bottom:8px">
+            <input id="lg-pw2" type="password" autocomplete="new-password" maxlength="64" placeholder="비밀번호 확인" style="display:none;width:100%;box-sizing:border-box;padding:12px;border-radius:12px;background:#020617;border:1px solid #334155;color:#fff;font-weight:800;font-size:15px;outline:none;margin-bottom:8px">
+            <input id="lg-code" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="제작자 비밀번호 (4자리 숫자)" style="display:none;width:100%;box-sizing:border-box;padding:12px;border-radius:12px;background:#020617;border:1px solid #f59e0b;color:#fde68a;font-weight:800;font-size:15px;outline:none;margin-bottom:8px;letter-spacing:4px;text-align:center">
+            <div id="lg-msg" style="min-height:18px;font-size:12px;font-weight:800;color:#fda4af;margin-bottom:8px"></div>
+            <button id="lg-submit" type="button" style="width:100%;padding:13px;border-radius:14px;font-weight:900;font-size:15px;cursor:pointer;border:0;background:linear-gradient(90deg,#34d399,#06b6d4);color:#04121a">LOGIN</button>
+            <div id="lg-srv" style="display:none;margin-top:12px;text-align:left"><div style="font-size:11px;color:#fbbf24;font-weight:800;margin-bottom:4px">서버 주소 (예: https://내서버.onrender.com)</div><div style="display:flex;gap:6px"><input id="lg-api" placeholder="https://..." style="flex:1;min-width:0;padding:9px;border-radius:10px;background:#020617;border:1px solid #f59e0b;color:#fff;font-size:13px;outline:none"><button id="lg-api-save" type="button" style="padding:9px 12px;border-radius:10px;border:0;background:#f59e0b;color:#1a1200;font-weight:900;font-size:12px;cursor:pointer">저장</button></div></div>
+            <button id="lg-srv-toggle" type="button" style="margin-top:10px;background:none;border:0;color:#64748b;font-size:11px;cursor:pointer;text-decoration:underline">⚙ 서버 주소 설정</button>
+            <div style="font-size:10px;color:#475569;margin-top:8px">로그인해야 게임을 시작하고 친구와 1대1을 할 수 있어요</div>
+        </div>
+    </div>
+    <script>
+    // ===== 로그인 / 회원가입 =====  (서버: /api/login, /api/register, /api/check, /api/me)
+    (function () {
+        const TK = 'rivals_token', AC = 'rivals_acct', $ = id => document.getElementById(id);
+        const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
+        // 서버 주소: <meta name="rivals-api"> → 로그인 화면에서 입력해 저장한 주소 → (비어 있으면) 이 페이지를 내려준 서버
+        const API = (((document.querySelector('meta[name="rivals-api"]') || {}).content) || ls.get('rivals_api') || '').trim().replace(/\/$/, '');
+        window.RIVALS_API = API;
+        let tab = 'login', checkT = null, busy = false;
+        const msg = (t, ok) => { $('lg-msg').textContent = t || ''; $('lg-msg').style.color = ok ? '#6ee7b7' : '#fda4af'; };
+        const idmsg = (t, ok) => { $('lg-idmsg').textContent = t || ''; $('lg-idmsg').style.color = ok ? '#6ee7b7' : '#fda4af'; };
+        async function call(path, opt) { const r = await fetch(API + path, opt); let j; try { j = await r.json(); } catch (e) { throw new Error('no-server'); } return { ok: r.ok, status: r.status, j }; }
+        function setTab(t) {
+            tab = t; const reg = t === 'reg';
+            $('lg-pw2').style.display = reg ? 'block' : 'none'; $('lg-code').style.display = reg ? 'block' : 'none'; if (reg) $('lg-code').placeholder = '제작자 비밀번호 (4자리 숫자)'; $('lg-submit').textContent = reg ? '가입하고 시작' : 'LOGIN';
+            $('lg-tab-login').style.cssText += reg ? ';border-color:#334155;background:#0f172a;color:#94a3b8' : ';border-color:#22d3ee;background:rgba(34,211,238,.18);color:#67e8f9';
+            $('lg-tab-reg').style.cssText += reg ? ';border-color:#22d3ee;background:rgba(34,211,238,.18);color:#67e8f9' : ';border-color:#334155;background:#0f172a;color:#94a3b8';
+            msg(''); idmsg(''); if (reg) checkId();
+        }
+        function checkId() {   // 아이디 중복 확인 (가입 탭)
+            clearTimeout(checkT);
+            if (tab !== 'reg') return;
+            const id = $('lg-id').value.trim().toUpperCase(); if (!id) { idmsg(''); return; }
+            if (!/^[A-Z0-9_]{4,16}$/.test(id)) { idmsg('영문·숫자·_ 만, 4~16자로 입력하세요', false); return; }
+            idmsg('확인 중...', true);
+            checkT = setTimeout(async () => {
+                try { const r = await call('/api/check?id=' + encodeURIComponent(id)); if ($('lg-id').value.trim().toUpperCase() !== id) return; if (r.j.taken) idmsg('❌ 이미 사용 중인 아이디예요. 다른 아이디를 입력하세요', false); else if (r.j.ok) idmsg('✅ 사용할 수 있는 아이디예요', true); else idmsg('영문·숫자·_ 만, 4~16자로 입력하세요', false); }
+                catch (e) { idmsg('서버에 연결할 수 없어요', false); }
+            }, 350);
+        }
+        async function submit() {
+            if (busy) return; const id = $('lg-id').value.trim().toUpperCase(), pw = $('lg-pw').value;
+            if (!id || !pw) { msg('아이디와 비밀번호를 입력하세요'); return; }
+            if (tab === 'reg' && pw !== $('lg-pw2').value) { msg('비밀번호 확인이 달라요'); return; }
+            if (($('lg-code').style.display === 'block') && !/^[0-9]{4}$/.test($('lg-code').value)) { msg('제작자 비밀번호 4자리 숫자를 입력하세요'); return; }
+            busy = true; msg('처리 중...', true);
+            try {
+                const r = await call(tab === 'reg' ? '/api/register' : '/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, pw, code: $('lg-code').value }) });
+                if (r.ok && r.j.token) { ls.set(TK, r.j.token); ls.set(AC, r.j.id); location.reload(); return; }
+                msg(r.j.msg || '실패했어요. 다시 시도하세요'); if (r.status === 409) idmsg('❌ 이미 사용 중인 아이디예요', false);
+            } catch (e) { msg('서버에 연결할 수 없어요. 서버 주소/인터넷을 확인하세요'); }
+            busy = false;
+        }
+        $('lg-tab-login').onclick = () => setTab('login'); $('lg-tab-reg').onclick = () => setTab('reg');
+        $('lg-submit').onclick = submit; $('lg-id').oninput = checkId;
+        $('lg-api').value = API;
+        $('lg-srv-toggle').onclick = () => { $('lg-srv').style.display = $('lg-srv').style.display === 'none' ? 'block' : 'none'; };
+        $('lg-api-save').onclick = () => { let v = $('lg-api').value.trim().replace(/\/$/, ''); if (v && !/^https?:\/\//.test(v)) v = (/^(localhost|127\.|192\.168\.|10\.)/.test(v) ? 'http://' : 'https://') + v; if (v) ls.set('rivals_api', v); else ls.del('rivals_api'); location.reload(); };
+        // 로그인 서버가 이 주소에 있는지 먼저 확인 → 없으면 이유를 크게 알려줌
+        fetch(API + '/healthz').then(r => r.json()).then(j => { if (!j || !j.rivals) throw 0; }).catch(() => {
+            $('lg-srv').style.display = 'block';
+            msg('⚠️ 로그인 서버를 찾을 수 없어요. 이 주소(GitHub Pages나 파일로 연 경우)에는 서버가 없어요. RIVALS 서버를 올린 주소로 접속하거나, 아래에 서버 주소를 입력해 저장하세요.');
+        });
+        ['lg-id', 'lg-pw', 'lg-pw2', 'lg-code'].forEach(i => { const e = $(i); ['keydown', 'keyup', 'keypress'].forEach(k => e.addEventListener(k, ev => { ev.stopPropagation(); if (k === 'keydown' && ev.key === 'Enter') submit(); })); });
+        $('login-screen').addEventListener('mousedown', e => e.stopPropagation()); $('login-screen').addEventListener('click', e => e.stopPropagation());
+        window.rivalsToken = () => ls.get(TK) || '';
+        window.rivalsLogout = async () => { try { await call('/api/logout', { method: 'POST', headers: { authorization: 'Bearer ' + (ls.get(TK) || '') } }); } catch (e) {} ls.del(TK); ls.del(AC); location.reload(); };
+        // 시작할 때: 저장된 로그인이 유효한지 서버에 확인 (유효하면 로그인 화면 없이 바로 게임)
+        const tok = ls.get(TK);
+        if (!tok) { $('lg-id').focus(); return; }
+        call('/api/me', { headers: { authorization: 'Bearer ' + tok } }).then(r => {
+            if (r.ok && r.j.id) { if (ls.get(AC) !== r.j.id) { ls.set(AC, r.j.id); location.reload(); return; } $('login-screen').style.display = 'none'; }
+            else { ls.del(TK); ls.del(AC); if (ACCT_LOADED) location.reload(); }
+        }).catch(() => { msg('서버에 연결할 수 없어요. 서버 주소/인터넷을 확인하세요'); });
+        var ACCT_LOADED = !!ls.get(AC);
+    })();
+    </script>
     <script>
     // ==========================================================
     // 1. 데이터 & 저장
     // ==========================================================
     const $ = id => document.getElementById(id);
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-    const SAVE_KEY = 'rivals_v2_save';
+    // 계정별 저장: 로그인한 아이디마다 자기 진행 상황(크레딧·스킨·전적)을 따로 저장. 소유자 계정은 예전 저장본을 이어받음.
+    const ACCT = (() => { try { return localStorage.getItem('rivals_acct') || ''; } catch (e) { return ''; } })();
+    const SAVE_KEY = 'rivals_v2_save' + (ACCT ? '_' + ACCT : '');
+    try { if (ACCT === 'CHRONICLE1717' && !localStorage.getItem(SAVE_KEY) && localStorage.getItem('rivals_v2_save')) localStorage.setItem(SAVE_KEY, localStorage.getItem('rivals_v2_save')); } catch (e) {}
 
     const CHAR_DEFAULT = { nick: '플레이어', hat: true, hatColor: '#f2b134', jacket: '#1f2125', hair: '#101015', phone: '#d63031', star: true, skin: '#fde6d3' };
     const DEFAULTS = {
@@ -3307,7 +3398,7 @@
     function netCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 6; i++) s += A[Math.floor(Math.random() * A.length)]; return s; }
     // ---- 전송 계층: 이 게임이 RIVALS 서버(/ws)에서 열렸으면 WebSocket 방 서버 사용, 아니면(파일로 열기 등) PeerJS ----
     let wsMode = false;
-    try { if (/^https?:$/.test(location.protocol)) fetch('/healthz').then(r => r.json()).then(j => { wsMode = !!(j && j.rivals); }).catch(() => {}); } catch (e) {}
+    try { if (/^https?:$/.test(location.protocol) || window.RIVALS_API) fetch((window.RIVALS_API || '') + '/healthz').then(r => r.json()).then(j => { wsMode = !!(j && j.rivals); }).catch(() => {}); } catch (e) {}
     class WSConn {
         constructor(ws) { this.ws = ws; this.open = false; this.h = {}; }
         on(e, f) { this.h[e] = f; return this; }
@@ -3319,13 +3410,15 @@
         constructor(id) {
             this.h = {}; this.conn = null; this.dead = false;
             const code = id ? String(id).replace(/^rivals-1v1-/, '') : null;
-            const ws = this.ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
-            ws.onopen = () => { if (code) ws.send(JSON.stringify({ t: 'create', code })); else this.emit('open', 'guest'); };
+            const ws = this.ws = new WebSocket((window.RIVALS_API ? window.RIVALS_API.replace(/^http/, 'ws') : (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host) + '/ws');
+            ws.onopen = () => ws.send(JSON.stringify({ t: 'auth', token: window.rivalsToken ? window.rivalsToken() : '' }));   // 로그인한 사람만 방 서버 사용 가능
             ws.onerror = () => this.emit('error', { type: 'server-error' });
             ws.onclose = () => { if (this.conn) { const c = this.conn; c.open = false; c.emit('close'); } else if (!this.dead) this.emit('error', { type: 'server-error' }); };
             ws.onmessage = ev => {
                 let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
-                if (m.t === 'created') this.emit('open', code);
+                if (m.t === 'authed') { if (code) ws.send(JSON.stringify({ t: 'create', code })); else this.emit('open', 'guest'); }
+                else if (m.t === 'error' && m.e === 'auth') this.emit('error', { type: 'auth' });
+                else if (m.t === 'created') this.emit('open', code);
                 else if (m.t === 'taken') this.emit('error', { type: 'unavailable-id' });
                 else if (m.t === 'peer') { const c = this.conn = new WSConn(ws); c.open = true; this.emit('connection', c); }   // 방장 쪽: 친구 입장
                 else if (m.t === 'joined') { if (this.conn) { this.conn.open = true; this.conn.emit('open'); } }                // 손님 쪽: 입장 성공
@@ -3441,7 +3534,7 @@
         net.peer = pr;
         pr.on('open', () => { friendUI.code.textContent = net.code; friendUI.link.value = inviteLink(net.code); friendStatus('🕓 친구가 들어오길 기다리는 중... (링크나 코드를 보내세요)'); });
         pr.on('connection', c => { if (net.conn) { c.on('open', () => c.close()); return; } netWire(c); });
-        pr.on('error', e => { if (e.type === 'unavailable-id') { friendStatus('코드가 겹쳤어요. 다시 눌러주세요', true); } else friendStatus(e.type === 'server-error' ? '서버에 연결할 수 없어요' : '연결 오류: ' + (e.type || e), true); });
+        pr.on('error', e => { if (e.type === 'unavailable-id') { friendStatus('코드가 겹쳤어요. 다시 눌러주세요', true); } else friendStatus(e.type === 'server-error' ? '서버에 연결할 수 없어요' : e.type === 'auth' ? '로그인이 만료됐어요. 다시 로그인해주세요' : '연결 오류: ' + (e.type || e), true); });
     }
     function joinRoom() {
         if (!netReady()) { friendStatus('⚠️ 온라인 라이브러리를 불러오지 못했어요', true); return; }
@@ -3450,7 +3543,7 @@
         let pr; try { pr = newPeer(); } catch (e) { friendStatus('연결할 수 없어요', true); return; }
         net.peer = pr; let done = false;
         pr.on('open', () => { const c = pr.connect(NET_ID(code), { reliable: true }); netWire(c); setTimeout(() => { if (!done && !net.on && net.conn === c && !c.open) friendStatus('방을 찾을 수 없어요. 코드를 확인하세요', true); }, 9000); });
-        pr.on('error', e => { done = true; friendStatus(e.type === 'peer-unavailable' ? '그 코드의 방이 없어요(이미 가득 찼거나 코드가 틀려요)' : e.type === 'server-error' ? '서버에 연결할 수 없어요' : '연결 오류: ' + (e.type || e), true); });
+        pr.on('error', e => { done = true; friendStatus(e.type === 'peer-unavailable' ? '그 코드의 방이 없어요(이미 가득 찼거나 코드가 틀려요)' : e.type === 'server-error' ? '서버에 연결할 수 없어요' : e.type === 'auth' ? '로그인이 만료됐어요. 다시 로그인해주세요' : '연결 오류: ' + (e.type || e), true); });
     }
     function beginNetMatch(map) {
         if (net.started) return; net.started = true;
@@ -3505,6 +3598,7 @@
         } else if (hfx && hfx.visible) hfx.visible = false;
         botParts.mats.forEach(mm => mm.emissiveIntensity = hot);
     }
+    { const lb = document.getElementById('logout-lobby'); if (lb) { document.getElementById('acct-name').textContent = ACCT || '게스트'; lb.addEventListener('click', e => { e.stopPropagation(); if (window.rivalsLogout) window.rivalsLogout(); }); } }
     { const fb = document.getElementById('open-friend-lobby'); if (fb) fb.addEventListener('click', e => { e.stopPropagation(); openFriend(); }); }
 
     function startMatch() {
